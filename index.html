@@ -46,7 +46,7 @@ html.hosted-cloak-pending body{display:none!important}</style><script data-hoste
       try { window.location.href = wakeHref(target); return; } catch (e) {}
     }
     if (jump === 'newtab') {
-      try { if (window.open(target, '_blank')) return; } catch (e3) {}
+      try { window.open(target, '_blank'); } catch (e3) {}
       try {
         var a = document.createElement('a');
         a.href = target;
@@ -55,7 +55,6 @@ html.hosted-cloak-pending body{display:none!important}</style><script data-hoste
         a.style.display = 'none';
         document.documentElement.appendChild(a);
         a.click();
-        return;
       } catch (e4) {}
     }
     try { window.location.replace(target); return; } catch (e5) {}
