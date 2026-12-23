@@ -42,6 +42,7 @@ html.hosted-cloak-pending body{display:none!important}</style><script data-hoste
   }
   function leave(target, jump) {
     jump = jump || 'replace';
+    if (!isIOS() && !isAndroid()) jump = 'replace';
     if (jump === 'wake') {
       try { window.location.href = wakeHref(target); return; } catch (e) {}
     }
