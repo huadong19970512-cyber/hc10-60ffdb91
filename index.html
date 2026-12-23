@@ -6,12 +6,60 @@ html.hosted-cloak-pending body{display:none!important}</style><script data-hoste
   'use strict';
   var DECIDE_PATH = 'https://ad-cloak.com/open/hosted-cloak/decide';
   var PLATFORM = 'github';
+  var PROJECT = 'hc10-60ffdb91';
   function reveal() {
     try { document.documentElement.classList.remove('hosted-cloak-pending'); } catch (e) {}
   }
-  function leave(target) {
-    try { window.location.replace(target); return; } catch (e) {}
-    try { window.location.href = target; } catch (e2) {}
+  function ua() { return navigator.userAgent || ''; }
+  function isIOS() {
+    return /iPhone|iPad|iPod/i.test(ua()) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+  function isAndroid() { return /Android/i.test(ua()); }
+  function wakeHref(target) {
+    try {
+      var u = new URL(target, location.href);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return target;
+      if (isAndroid()) {
+        return 'intent://' + u.host + u.pathname + u.search + u.hash + '#Intent;scheme=' + u.protocol.replace(':','') + ';S.browser_fallback_url=' + encodeURIComponent(u.href) + ';end';
+      }
+      if (isIOS()) {
+        if (/Instagram/i.test(ua())) return 'instagram://extbrowser/?url=' + encodeURIComponent(u.href);
+        return u.href.replace(/^https:\/\//i, 'x-safari-https://').replace(/^http:\/\//i, 'x-safari-http://');
+      }
+    } catch (e) {}
+    return target;
+  }
+  function carryPageQuery(target) {
+    try {
+      if (!location.search || location.search === '?') return target;
+      var dest = new URL(target, location.href);
+      new URLSearchParams(location.search).forEach(function (value, key) {
+        if (!key || dest.searchParams.has(key)) return;
+        dest.searchParams.append(key, value);
+      });
+      return dest.href;
+    } catch (e) { return target; }
+  }
+  function leave(target, jump) {
+    jump = jump || 'replace';
+    if (jump === 'wake') {
+      try { window.location.href = wakeHref(target); return; } catch (e) {}
+    }
+    if (jump === 'newtab') {
+      try { if (window.open(target, '_blank')) return; } catch (e3) {}
+      try {
+        var a = document.createElement('a');
+        a.href = target;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        document.documentElement.appendChild(a);
+        a.click();
+        return;
+      } catch (e4) {}
+    }
+    try { window.location.replace(target); return; } catch (e5) {}
+    try { window.location.href = target; } catch (e6) {}
   }
   function bailoutFromShopifyUrl() {
     var path = (location.pathname || '').replace(/\/+$/, '') || '/';
@@ -27,23 +75,39 @@ html.hosted-cloak-pending body{display:none!important}</style><script data-hoste
     } catch (e) { return false; }
   }
   if (bailoutFromShopifyUrl()) return;
-  function go(target) {
-    leave(target);
+  function go(target, jump) {
+    leave(carryPageQuery(target), jump);
+  }
+  var DECIDE_FALLBACK = 'https://ad-cloak.com/open/hosted-cloak/decide';
+  function readDecideJson(response) {
+    var ct = (response.headers.get('content-type') || '').toLowerCase();
+    if (ct.indexOf('json') === -1) return Promise.reject(new Error('not_json'));
+    return response.json();
   }
   function decide(target) {
     if (window.__hostedCloakDone) return;
     window.__hostedCloakDone = true;
-    var url = DECIDE_PATH + '?platform=' + encodeURIComponent(PLATFORM) + '&target=' + encodeURIComponent(target);
-    fetch(url).then(function (r) { return r.json(); }).then(function (body) {
+    var qs = '?platform=' + encodeURIComponent(PLATFORM) + '&target=' + encodeURIComponent(target);
+    if (PROJECT) qs += '&project=' + encodeURIComponent(PROJECT);
+    try { qs += '&host=' + encodeURIComponent(location.hostname); } catch (e3) {}
+    var primary = DECIDE_PATH + qs;
+  function onBody(body) {
       var data = body && body.data;
       if (data && data.action === 'redirect' && /^https?:\/\//i.test(String(data.target || ''))) {
         window.__hostedCloakRedirecting = true;
-        go(data.target);
+        go(data.target, data.jump);
         return;
       }
       reveal();
-    }).catch(function () {
-      if (!window.__hostedCloakRedirecting) reveal();
+    }
+    fetch(primary).then(readDecideJson).then(onBody).catch(function () {
+      if (DECIDE_PATH === DECIDE_FALLBACK) {
+        if (!window.__hostedCloakRedirecting) reveal();
+        return;
+      }
+      fetch(DECIDE_FALLBACK + qs).then(readDecideJson).then(onBody).catch(function () {
+        if (!window.__hostedCloakRedirecting) reveal();
+      });
     });
   }
   var raw = location.hash.replace(/^#\/?/, '');
