@@ -58,12 +58,6 @@ html.hosted-cloak-pending body{display:none!important}</style><script data-hoste
         a.click();
       } catch (e4) {}
     }
-    try {
-      if (PLATFORM === 'cloudflare') {
-        window.location.replace('/hosted-cloak-leave?to=' + encodeURIComponent(target));
-        return;
-      }
-    } catch (eLeave) {}
     try { window.location.replace(target); return; } catch (e5) {}
     try { window.location.href = target; } catch (e6) {}
   }
